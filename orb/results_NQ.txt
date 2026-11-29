@@ -1,0 +1,62 @@
+
+=== NQ: 48 sessions  2026-09-21 -> 2026-11-25 ===
+cost per trade: 1 tick slip each side + $4.5 commission
+
+                                       n    win  avgR  totR    pf  maxDD_R      usd  usd_per_trade
+variant                                                                                           
+BRK  stop=mid  target 1R              43  46.51 -0.04 -1.73  0.90     7.23  -4803.5        -111.71
+BRK  stop=mid  target 2R              43  37.21  0.05  1.98  1.18     8.17  10236.5         238.06
+BRK  stop=mid  hold EOD               43  32.56  0.12  5.12  1.38    11.15  22266.5         517.83
+BRK  stop=opp  target 2R              43  41.86 -0.02 -0.76  1.24     9.94  17841.5         414.92
+BRK  +VWAP     target 2R              43  37.21  0.05  1.98  1.18     8.17  10236.5         238.06
+BRK  +room>=0.5 target 2R             36  36.11  0.07  2.44  1.22     8.18  10863.0         301.75
+BRK  +OR<35%ADR target 2R             26  34.62 -0.01 -0.28  0.97     8.12   -952.0         -36.62
+BRK  +VWAP+room target 2R             36  36.11  0.07  2.44  1.22     8.18  10863.0         301.75
+RTST stop=mid  target 2R              35  34.29 -0.02 -0.55  1.09     6.56   3530.0         100.86
+FADE 30m back-inside ->opp side       27  48.15  0.05  1.22  1.88     4.45  14348.5         531.43
+FADE 30m back-inside ->2R             27  48.15  0.35  9.47  2.05     4.58  21718.5         804.39
+FADE 30m back-inside ->EOD            27  33.33  0.12  3.18  1.51     7.70  19528.5         723.28
+FADE 30m past-mid    ->opp side       11  81.82  0.21  2.28  2.36     1.00  11445.5        1040.50
+FADE 60m back-inside ->opp side       32  50.00  0.04  1.25  1.75     4.57  16371.0         511.59
+BRK  WITH gap   target 2R             21  42.86  0.21  4.40  1.52     5.17  13225.5         629.79
+BRK  AGAINST gap target 2R            23  34.78 -0.02 -0.45  1.01     6.30    216.5           9.41
+BRK  strong candle target 2R          18  22.22 -0.33 -5.96  0.65     8.91  -9416.0        -523.11
+FADE 30m, break was AGAINST gap ->2R  17  52.94  0.55  9.31  3.04     3.01  22343.5        1314.32
+FADE 30m, break was WITH gap ->2R     10  40.00  0.02  0.16  0.94     3.02   -625.0         -62.50
+FADE 30m, weak break candle ->2R      16  43.75  0.28  4.42  1.60     3.57   7588.0         474.25
+
+--- First-breakout study (43 days with a breakout before 11:00) ---
+failed (closed back inside within 30m): 63%   | price later reached the OTHER side of the range: 40%
+of the failed ones, reached other side: 48%
+
+median feature, failed vs held:
+failed            False  True 
+minutes_after_or  10.00   5.00
+or_vs_adr          0.35   0.34
+close_beyond_pct  15.96  11.36
+wick_ratio         0.07   0.16
+vol_vs_or          0.73   0.64
+room_to_level      0.87   1.07
+
+failure rate % by with_vwap:
+           fail%   n
+with_vwap           
+True        63.0  43
+
+failure rate % by gap_with_break:
+                fail%   n
+gap_with_break           
+False            77.0  22
+True             50.0  20
+
+failure rate % by breakout >=15 min after the range:
+       mean  count
+late              
+False  68.0     28
+True   53.0     15
+
+failure rate % when a prior-day/overnight level is < 0.5 range-widths away:
+            mean  count
+tight_room             
+False       69.0     26
+True        71.0      7
