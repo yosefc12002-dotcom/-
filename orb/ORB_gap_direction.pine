@@ -1,0 +1,134 @@
+//@version=5
+// ORB with gap direction - 15 minute opening range on a 5 minute chart (ES / MES)
+// Direction: 9:30 NY open vs yesterday's 16:00 NY close (23:00 Israel).
+// With direction breakout -> enter, stop at range mid.
+// Against direction breakout -> wait up to 30 min for a close back inside -> enter with direction,
+// stop one tick beyond the failed breakout extreme. Target = 2x risk.
+// Educational only, not investment advice.
+indicator("ORB כיוון גאפ", overlay = true, max_lines_count = 500, max_labels_count = 500)
+
+tz       = "America/New_York"
+rrMult   = input.float(2.0, "יעד (פי כמה מהסיכון)", step = 0.5)
+waitBars = input.int(6, "נרות המתנה לחזרה לטווח (6 = 30 דקות)", minval = 1)
+minGap   = input.float(0.0, "גאפ מינימלי בנקודות (0 = כל גאפ)", step = 0.25)
+
+inRTH    = not na(time(timeframe.period, "0930-1600", tz))
+inOR     = not na(time(timeframe.period, "0930-0945", tz))
+inEntry  = not na(time(timeframe.period, "0945-1100", tz))
+firstRTH = inRTH and not inRTH[1]
+
+var float pdc    = na
+var float pdh    = na
+var float pdl    = na
+var float lastC  = na
+var float dayH   = na
+var float dayL   = na
+var float orh    = na
+var float orl    = na
+var int   bias   = 0
+var bool  strong = false
+var int   state  = 0      // 0 = waiting for first breakout, 1 = waiting for return, 2 = done for the day
+var float ext    = na
+var int   waited = 0
+var line  lEntry = na
+var line  lStop  = na
+var line  lTgt   = na
+
+if firstRTH
+    pdc    := lastC
+    pdh    := dayH
+    pdl    := dayL
+    dayH   := high
+    dayL   := low
+    orh    := high
+    orl    := low
+    state  := 0
+    waited := 0
+    ext    := na
+    lEntry := na
+    lStop  := na
+    lTgt   := na
+    gap = open - pdc
+    bias := na(pdc) or gap == 0 or math.abs(gap) <= minGap ? 0 : gap > 0 ? 1 : -1
+    strong := not na(pdh) and ((bias == 1 and open > pdh) or (bias == -1 and open < pdl))
+    txt = bias == 1 ? "יום לונג" : bias == -1 ? "יום שורט" : "אין כיוון - לא סוחרים"
+    if strong
+        txt := txt + " (חזק)"
+    label.new(bar_index, bias == -1 ? high : low, txt,
+         style = bias == -1 ? label.style_label_down : label.style_label_up,
+         color = bias == 1 ? color.green : bias == -1 ? color.red : color.gray,
+         textcolor = color.white, size = size.normal)
+else if inRTH
+    dayH := math.max(dayH, high)
+    dayL := math.min(dayL, low)
+    if inOR
+        orh := math.max(orh, high)
+        orl := math.min(orl, low)
+
+if inRTH
+    lastC := close
+
+orReady = inRTH and not inOR and not na(orh)
+orMid   = (orh + orl) / 2
+
+longSig  = false
+shortSig = false
+entryPx  = float(na)
+stopPx   = float(na)
+
+if orReady and inEntry and bias != 0 and state == 0
+    side = close > orh ? 1 : close < orl ? -1 : 0
+    if side != 0
+        if side == bias
+            entryPx := close
+            stopPx  := orMid
+            state   := 2
+        else
+            state  := 1
+            ext    := side == -1 ? low : high
+            waited := 0
+            label.new(bar_index, side == -1 ? low : high, "פריצה נגד הכיוון - לא נכנסים",
+                 style = side == -1 ? label.style_label_up : label.style_label_down,
+                 color = color.orange, textcolor = color.black, size = size.small)
+else if orReady and state == 1
+    ext    := bias == 1 ? math.min(ext, low) : math.max(ext, high)
+    waited += 1
+    backIn = bias == 1 ? close > orl : close < orh
+    if backIn
+        entryPx := close
+        stopPx  := bias == 1 ? ext - syminfo.mintick : ext + syminfo.mintick
+        state   := 2
+    else if waited >= waitBars
+        state := 2
+        label.new(bar_index, close, "לא חזר לטווח - אין עסקה היום",
+             style = label.style_label_left, color = color.gray, textcolor = color.white, size = size.small)
+
+if not na(entryPx)
+    risk = math.abs(entryPx - stopPx)
+    tgt  = entryPx + bias * rrMult * risk
+    longSig  := bias == 1
+    shortSig := bias == -1
+    lEntry := line.new(bar_index, entryPx, bar_index + 1, entryPx, color = color.white, width = 2)
+    lStop  := line.new(bar_index, stopPx, bar_index + 1, stopPx, color = color.red, width = 2)
+    lTgt   := line.new(bar_index, tgt, bar_index + 1, tgt, color = color.green, width = 2)
+    label.new(bar_index, bias == 1 ? low : high,
+         (bias == 1 ? "כניסה לונג" : "כניסה שורט") +
+         "\nכניסה ~" + str.tostring(entryPx, format.mintick) +
+         "\nסטופ " + str.tostring(stopPx, format.mintick) +
+         "\nיעד " + str.tostring(tgt, format.mintick),
+         style = bias == 1 ? label.style_label_up : label.style_label_down,
+         color = bias == 1 ? color.green : color.red, textcolor = color.white, size = size.normal)
+
+if inRTH and not na(lEntry)
+    line.set_x2(lEntry, bar_index)
+    line.set_x2(lStop, bar_index)
+    line.set_x2(lTgt, bar_index)
+
+plot(inRTH ? pdc : na, "סגירה אתמול", color = color.gray, style = plot.style_linebr, linewidth = 2)
+plot(inRTH and not na(orh) ? orh : na, "גבוה הטווח", color = color.blue, style = plot.style_linebr, linewidth = 2)
+plot(inRTH and not na(orl) ? orl : na, "נמוך הטווח", color = color.blue, style = plot.style_linebr, linewidth = 2)
+plot(orReady ? orMid : na, "אמצע הטווח", color = color.new(color.blue, 50), style = plot.style_linebr)
+bgcolor(inOR ? color.new(color.blue, 88) : na)
+
+alertcondition(longSig, "כניסה לונג", "ORB: כניסה לונג")
+alertcondition(shortSig, "כניסה שורט", "ORB: כניסה שורט")
